@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Decay</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="game"></div>
+
+<!-- ===== HUD ===== -->
+<div id="hud" class="hidden">
+  <div id="compass"><div id="compassInner"></div><div id="compassNeedle"></div></div>
+
+  <div id="topLeft">
+    <div id="waveLabel">GELOMBANG 1</div>
+    <div id="zombieLabel">Zombie tersisa: 0</div>
+  </div>
+  <div id="topRight">
+    <div id="scoreLabel">SKOR 0</div>
+    <div id="highLabel">TERBAIK 0</div>
+  </div>
+
+  <button id="btnPause" class="iconBtn" aria-label="Jeda">II</button>
+  <button id="btnMute" class="iconBtn" aria-label="Suara">SUARA</button>
+
+  <div id="crosshair">
+    <span class="ch chT"></span><span class="ch chB"></span>
+    <span class="ch chL"></span><span class="ch chR"></span>
+    <span id="chDot"></span>
+  </div>
+  <div id="hitmarker"><span></span><span></span><span></span><span></span></div>
+  <div id="banner"></div>
+  <div id="hint"></div>
+  <div id="damageVignette"></div>
+  <div id="lowHpVignette"></div>
+
+  <div id="hpBox">
+    <div id="hpLabel">KESEHATAN <span id="hpNum">100</span></div>
+    <div id="hpBarBg"><div id="hpBar"></div></div>
+  </div>
+
+  <div id="ammoBox">
+    <div id="ammoMag">30</div>
+    <div id="ammoReserve">/ 120</div>
+    <div id="ammoLabel">PELURU</div>
+  </div>
+
+  <!-- Joystick dinamis -->
+  <div id="joyBase"><div id="joyKnob"></div></div>
+
+  <!-- Tombol aksi -->
+  <button id="btnFire" class="actBtn">TEMBAK</button>
+  <button id="btnAds" class="actBtn small">BIDIK</button>
+  <button id="btnReload" class="actBtn small">ISI ULANG</button>
+  <button id="btnJump" class="actBtn small">LOMPAT</button>
+  <button id="btnSprint" class="actBtn small">SPRINT</button>
+  <button id="btnSlide" class="actBtn small">NGESOT</button>
+  <button id="btnInspect" class="actBtn small">PERIKSA</button>
+</div>
+
+<!-- ===== Layar muat ===== -->
+<div id="loading" class="screen">
+  <div class="panel">
+    <div class="gameTitle small">DECAY</div>
+    <div class="gameSub">FPS SURVIVAL ZOMBIE</div>
+    <div id="loadText">Memuat kota mati...</div>
+    <div id="loadBarBg"><div id="loadBar"></div></div>
+  </div>
+</div>
+
+<!-- ===== Menu utama ===== -->
+<div id="menu" class="screen hidden">
+  <div class="panel menuPanel">
+    <div class="gameTitle">DECAY</div>
+    <div class="gameSub">FPS SURVIVAL ZOMBIE &middot; v0.1.0</div>
+    <p class="menuDesc">Jalanan kota ini sudah mati. Gelombang zombie datang
+      dari segala arah — bertahanlah selama mungkin.</p>
+    <button id="btnStart" class="bigBtn">MULAI</button>
+    <div id="menuHigh">Skor tertinggi: 0</div>
+    <div class="howto">
+      <div><b>Joystick kiri</b> bergerak &middot; dorong penuh untuk sprint</div>
+      <div><b>Geser kanan</b> melihat &middot; <b>TEMBAK</b> tahan untuk menembak</div>
+      <div><b>BIDIK</b> untuk ADS &middot; tembak kepala: damage 2,5x</div>
+      <div>Sprint lalu <b>NGESOT</b> untuk meluncur &middot; <b>PERIKSA</b> untuk melihat senjata</div>
+      <div>Ambil <b>amunisi</b> dan <b>P3K</b> yang dijatuhkan zombie</div>
+    </div>
+    <div class="credit">VyokerDEV</div>
+  </div>
+</div>
+
+<!-- ===== Pause ===== -->
+<div id="pause" class="screen hidden">
+  <div class="panel">
+    <div class="gameTitle small">JEDA</div>
+    <button id="btnResume" class="bigBtn">LANJUT</button>
+    <button id="btnRestart" class="menuBtn">ULANG DARI AWAL</button>
+    <button id="btnToMenu" class="menuBtn">MENU UTAMA</button>
+  </div>
+</div>
+
+<!-- ===== Game over ===== -->
+<div id="gameover" class="screen hidden">
+  <div class="panel">
+    <div class="gameTitle small red">KAMU MATI</div>
+    <div class="gameSub">ZONA INI MENELANMU</div>
+    <div id="finalStats"></div>
+    <button id="btnAgain" class="bigBtn">MAIN LAGI</button>
+    <button id="btnOverMenu" class="menuBtn">MENU UTAMA</button>
+  </div>
+</div>
+
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+# Decay v0.1.0 — Build APK release lewat GitHub Actions.
+#
+# Signing: bila secret KEYSTORE_BASE64 berisi keystore valid (base64 hasil
+# `base64 -w0`) beserta KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD,
+# keystore permanen itu yang dipakai (SHA-1 stabil, update tanpa uninstall).
+# Bila secret kosong / tidak valid, workflow membuat keystore debug baru dan
+# build tetap hijau (tanda tangan berubah tiap run).
+# Nilai secret tidak pernah ditulis ke file atau log.
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # three.js r128 + GLTFLoader r128 sudah ikut di repo (offline).
+      # Step ini hanya fallback bila file hilang/kecil: unduh ulang persis
+      # versi yang sama dengan yang dites lokal.
+      - name: Pastikan three.js r128 + GLTFLoader ada
+        run: |
+          mkdir -p app/src/main/assets
+          if [ ! -s app/src/main/assets/three.min.js ] || [ "$(stat -c%s app/src/main/assets/three.min.js)" -lt 100000 ]; then
+            curl -fsSL --retry 3 -o app/src/main/assets/three.min.js \
+              https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js \
+            || curl -fsSL --retry 3 -o app/src/main/assets/three.min.js \
+              https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js
+          fi
+          if [ ! -s app/src/main/assets/GLTFLoader.js ] || [ "$(stat -c%s app/src/main/assets/GLTFLoader.js)" -lt 10000 ]; then
+            curl -fsSL --retry 3 -o app/src/main/assets/GLTFLoader.js \
+              https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js
+          fi
+          test "$(stat -c%s app/src/main/assets/three.min.js)" -gt 100000
+          test "$(stat -c%s app/src/main/assets/GLTFLoader.js)" -gt 10000
+          ls -la app/src/main/assets/ app/src/main/assets/models/ || true
+
+      - name: Siapkan keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STOREPASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          SECRET_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEYPASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          STOREPASS="android"
+          ALIAS="androiddebugkey"
+          KEYPASS="android"
+          USE_SECRET="false"
+          if [ -n "$KEYSTORE_B64" ]; then
+            if printf '%s' "$KEYSTORE_B64" | base64 -d > keystore.keystore 2>/dev/null; then
+              if keytool -list -keystore keystore.keystore -storepass "$SECRET_STOREPASS" >/dev/null 2>&1; then
+                USE_SECRET="true"
+                STOREPASS="$SECRET_STOREPASS"
+                ALIAS="$SECRET_ALIAS"
+                KEYPASS="$SECRET_KEYPASS"
+              else
+                rm -f keystore.keystore
+              fi
+            else
+              rm -f keystore.keystore
+            fi
+          fi
+          if [ "$USE_SECRET" != "true" ]; then
+            keytool -genkeypair -v -keystore keystore.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            echo "Keystore debug baru dibuat (SHA-1 berubah tiap run)."
+          else
+            echo "Keystore permanen dari secret dipakai."
+          fi
+          {
+            echo "KEYSTORE_PASSWORD=$STOREPASS"
+            echo "KEY_ALIAS=$ALIAS"
+            echo "KEY_PASSWORD=$KEYPASS"
+          } >> "$GITHUB_ENV"
+          echo "--- SHA-1 keystore build ini ---"
+          keytool -list -v -keystore keystore.keystore -storepass "$STOREPASS" -alias "$ALIAS" 2>/dev/null | grep -i "SHA1" || true
+
+      - name: Build APK release
+        run: |
+          set +e
+          gradle assembleRelease --no-daemon --stacktrace > /tmp/build.log 2>&1
+          CODE=$?
+          tail -n 40 /tmp/build.log
+          exit $CODE
+
+      - name: Rapikan nama APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/Decay-v0.1.0.apk
+          ls -la dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Decay-apk
+          path: dist/*.apk
+
+      - name: Tulis error ke Issue (kalau build gagal)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo 'Log build Decay gagal:'
+            echo
+            echo '```'
+            grep -E '^e: ' /tmp/build.log 2>/dev/null | head -n 40 || true
+            echo '---'
+            awk '/What went wrong:/{p=1} p{print} /Try:/{if(p) exit}' /tmp/build.log 2>/dev/null | head -n 40
+            echo '---'
+            grep -E "Dependency '|requires libraries|minCompileSdk|minSdk|issue.*found" /tmp/build.log 2>/dev/null | head -n 20 || true
+            echo '```'
+          } > /tmp/issue-body.txt
+          gh issue create --title 'Log build APK Decay gagal' --body-file /tmp/issue-body.txt
