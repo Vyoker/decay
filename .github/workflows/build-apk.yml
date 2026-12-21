@@ -3,8 +3,9 @@
 # Signing: bila secret KEYSTORE_BASE64 berisi keystore valid (base64 hasil
 # `base64 -w0`) beserta KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD,
 # keystore permanen itu yang dipakai (SHA-1 stabil, update tanpa uninstall).
-# Bila secret kosong / tidak valid, workflow membuat keystore debug baru dan
-# build tetap hijau (tanda tangan berubah tiap run).
+# Bila secret kosong / tidak valid, build SENGAJA GAGAL — tidak ada fallback
+# keystore debug, supaya APK tidak pernah diam-diam bertanda tangan sementara
+# (tanda tangan berubah tiap run = update harus uninstall dulu).
 # Nilai secret tidak pernah ditulis ke file atau log.
 name: Build APK
 
@@ -80,11 +81,10 @@ jobs:
             fi
           fi
           if [ "$USE_SECRET" != "true" ]; then
-            keytool -genkeypair -v -keystore keystore.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            echo "Keystore debug baru dibuat (SHA-1 berubah tiap run)."
-          else
-            echo "Keystore permanen dari secret dipakai."
+            echo "::error::Secret keystore permanen kosong/tidak valid. Isi KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD di Settings > Secrets and variables > Actions, lalu Re-run. Build dihentikan supaya APK tidak bertanda tangan debug sementara."
+            exit 1
           fi
+          echo "Keystore permanen dari secret dipakai."
           {
             echo "KEYSTORE_PASSWORD=$STOREPASS"
             echo "KEY_ALIAS=$ALIAS"
